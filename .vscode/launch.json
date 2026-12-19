@@ -1,0 +1,27 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Train Handwritten CNN",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "src.train",
+      "args": [
+        "--epochs",
+        "8"
+      ],
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Run Streamlit Drawing App",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "streamlit",
+      "args": [
+        "run",
+        "app.py"
+      ],
+      "console": "integratedTerminal"
+    }
+  ]
+}

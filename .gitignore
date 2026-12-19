@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+data/raw/
+data/processed/
+*.arff*
+*.gz
+*.zip
+.streamlit/secrets.toml
+.env
+.DS_Store
+Thumbs.db
+.pytest_cache/
+.ipynb_checkpoints/
