@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InkVision AI — Handwriting OCR Studio</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">IV</div>
+      <div>
+        <div class="brand-title">InkVision AI Studio</div>
+        <div class="brand-sub">Handwritten Character & Word Recognition · User Portal</div>
+      </div>
+    </div>
+    <div class="nav-actions">
+      <div class="user-pill">
+        <span>{{ user.full_name }}</span>
+        <span class="role-badge {{ user.role }}">{{ user.role }}</span>
+      </div>
+      {% if user.role == "admin" %}
+      <a class="btn btn-sm" href="/admin">Admin Portal</a>
+      {% endif %}
+      <button class="btn btn-sm btn-danger" id="logoutBtn" type="button">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Active Vision Model</div>
+        <div class="kpi-value" style="font-size: 20px;">{{ (metrics.architecture or "resnet_se") | upper }}</div>
+        <div class="kpi-sub">{{ metrics.dataset or "EMNIST Balanced" }} · {{ metrics.num_classes or 47 }} Classes</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Benchmark Accuracy</div>
+        <div class="kpi-value">{{ "%.2f"|format((metrics.test_accuracy or 0) * 100) }}%</div>
+        <div class="kpi-sub">Macro F1: {{ "%.2f"|format((metrics.test_macro_f1 or 0) * 100) }}%</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">My Recognitions</div>
+        <div class="kpi-value" id="myTotalCount">0</div>
+        <div class="kpi-sub">Saved in personal history</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Last Output</div>
+        <div class="kpi-value" id="myLastText">—</div>
+        <div class="kpi-sub" id="myLastConf">Draw or upload an image</div>
+      </div>
+    </section>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tabStudio" type="button">Handwriting OCR Studio</button>
+      <button class="tab-btn" id="tabHistory" type="button">My Recognition History</button>
+    </div>
+
+    <div id="studioSection" class="grid-2">
+      <!-- Left: Input Controls -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">1. Input & Recognition Mode</h2>
+          <select class="select" id="recModeSelect" style="width: auto; padding: 6px 10px;">
+            <option value="char">Single Character</option>
+            <option value="word">Multi-Character Word</option>
+          </select>
+        </div>
+
+        <div class="tabs" style="width: 100%;">
+          <button class="tab-btn active" data-mode="canvas" type="button" style="flex: 1;">Draw Canvas</button>
+          <button class="tab-btn" data-mode="sample" type="button" style="flex: 1;">Test Samples</button>
+          <button class="tab-btn" data-mode="upload" type="button" style="flex: 1;">Upload Image</button>
+        </div>
+
+        <div id="studioAlert" class="alert alert-error hidden"></div>
+
+        <!-- Mode: Canvas -->
+        <div id="modeCanvas">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px;">
+            <label class="muted">Brush Size: <strong id="brushVal">18</strong>px
+              <input id="brushSlider" type="range" min="10" max="32" value="18" style="vertical-align: middle; margin-left: 6px;" />
+            </label>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-sm" id="undoCanvasBtn" type="button">Undo</button>
+              <button class="btn btn-sm" id="clearCanvasBtn" type="button">Clear</button>
+            </div>
+          </div>
+          <canvas id="drawCanvas" width="520" height="250"></canvas>
+          <button class="btn btn-primary" id="recognizeCanvasBtn" type="button" style="width: 100%; margin-top: 14px;">
+            Recognize Drawing
+          </button>
+        </div>
+
+        <!-- Mode: Sample -->
+        <div id="modeSample" class="hidden">
+          <div class="field">
+            <label for="sampleSelect">Choose held-out EMNIST test image</label>
+            <select class="select" id="sampleSelect"></select>
+          </div>
+          <div style="text-align: center; padding: 14px; background: var(--bg-elevated); border-radius: 12px; margin-bottom: 14px;">
+            <img id="samplePreview" alt="Sample preview" style="max-height: 140px; image-rendering: pixelated; border-radius: 8px;" />
+          </div>
+          <button class="btn btn-primary" id="recognizeSampleBtn" type="button" style="width: 100%;">
+            Recognize Sample Image
+          </button>
+        </div>
+
+        <!-- Mode: Upload -->
+        <div id="modeUpload" class="hidden">
+          <div class="dropzone" id="dropzone">
+            <div style="font-weight: 600; margin-bottom: 4px;">Drop handwritten PNG/JPG here or click to browse</div>
+            <div class="muted">Supports dark-on-light or light-on-dark handwriting</div>
+            <input type="file" id="imageFileInput" accept="image/*" class="hidden" />
+          </div>
+          <div id="uploadPreviewBox" class="hidden" style="text-align: center; margin: 12px 0;">
+            <img id="uploadPreview" alt="Uploaded preview" style="max-height: 150px; border-radius: 8px; border: 1px solid var(--border-bright);" />
+          </div>
+          <button class="btn btn-primary" id="recognizeUploadBtn" type="button" disabled style="width: 100%; margin-top: 12px;">
+            Recognize Uploaded Image
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Results -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">2. Neural Prediction & Segmentation Output</h2>
+          <span class="muted" id="resLatency">—</span>
+        </div>
+
+        <div id="resultPlaceholder" class="muted" style="padding: 48px 10px; text-align: center;">
+          Draw a character (`0–9`, `A–Z`) or word on the canvas, or select a sample image to run real-time recognition.
+        </div>
+
+        <div id="resultBody" class="hidden">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-radius: 12px; background: var(--bg-elevated); border: 1px solid var(--border-bright); margin-bottom: 16px;">
+            <div>
+              <div class="muted" id="resModeLabel">Predicted Character</div>
+              <div id="resText" style="font-size: 34px; font-weight: 800; font-family: monospace; color: #60a5fa;">—</div>
+            </div>
+            <div style="text-align: right;">
+              <div class="muted">Confidence</div>
+              <div id="resConfidence" style="font-size: 26px; font-weight: 800; color: var(--accent);">—</div>
+            </div>
+          </div>
+
+          <!-- Single Character Output -->
+          <div id="charOutputPanel">
+            <div style="display: grid; grid-template-columns: 1.5fr 1fr; gap: 16px; align-items: center;">
+              <div>
+                <h3 style="font-size: 13px; margin: 0 0 10px; color: var(--text-muted);">Top-5 Candidate Probabilities</h3>
+                <div id="topKBars"></div>
+              </div>
+              <div style="text-align: center; padding: 12px; background: var(--bg-elevated); border-radius: 12px; border: 1px solid var(--border);">
+                <div class="muted" style="margin-bottom: 8px;">28×28 Centered Tensor</div>
+                <img id="tensorPreview" alt="28x28 normalized preview" style="width: 120px; height: 120px; border-radius: 8px; image-rendering: pixelated; border: 1px solid var(--border-bright);" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Word Output -->
+          <div id="wordOutputPanel" class="hidden">
+            <div style="margin-bottom: 14px; text-align: center; padding: 12px; background: var(--bg-elevated); border-radius: 12px;">
+              <div class="muted" style="margin-bottom: 8px;">Connected-Component Bounding Boxes</div>
+              <img id="wordOverlayImg" alt="Segmented characters" style="max-width: 100%; max-height: 150px; border-radius: 8px;" />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Pos</th><th>Crop</th><th>Predicted</th><th>Confidence</th></tr>
+                </thead>
+                <tbody id="wordCharsTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History Section -->
+    <div id="historySection" class="card hidden">
+      <div class="card-header">
+        <h2 class="card-title">My OCR Recognition History</h2>
+        <button class="btn btn-sm" id="refreshHistoryBtn" type="button">Refresh</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Input</th>
+              <th>Source</th>
+              <th>Mode</th>
+              <th>Predicted</th>
+              <th>Confidence</th>
+              <th>Model</th>
+              <th>Latency</th>
+              <th>Timestamp</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="/static/js/dashboard.js"></script>
+</body>
+</html>

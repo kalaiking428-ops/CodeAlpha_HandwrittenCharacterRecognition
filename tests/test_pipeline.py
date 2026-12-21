@@ -5,7 +5,7 @@ import torch
 from PIL import Image, ImageDraw
 
 from src.config import IMAGE_SIZE, MODELS_DIR, NUM_CLASSES, SAMPLES_DIR
-from src.model import HandwrittenCharCNN, HandwrittenCRNN
+from src.model import HandwrittenCharCNN, HandwrittenCRNN, HandwrittenResNetSE
 from src.preprocess import preprocess_character_image, segment_word_characters
 
 
@@ -45,6 +45,9 @@ def test_cnn_and_crnn_forward() -> None:
     out = cnn(x)
     assert out.shape == (4, NUM_CLASSES)
 
+    resnet = HandwrittenResNetSE(num_classes=NUM_CLASSES)
+    assert resnet(x).shape == (4, NUM_CLASSES)
+
     crnn = HandwrittenCRNN(num_classes=NUM_CLASSES)
     word_tensor = torch.randn(2, 1, IMAGE_SIZE, 120)
     seq_out = crnn(word_tensor)
@@ -64,3 +67,44 @@ def test_predictor_if_trained() -> None:
     res = predictor.predict_character(sample)
     assert res["character"] in predictor.class_names
     assert 0.0 <= float(res["confidence"]) <= 1.0
+
+
+def test_webapp_auth_user_and_admin_flows(tmp_path, monkeypatch) -> None:
+    from fastapi.testclient import TestClient
+
+    from web.server import app
+
+    db_file = tmp_path / "test_ocr.db"
+    monkeypatch.setenv("OCR_DB_PATH", str(db_file))
+    monkeypatch.setenv("OCR_SECRET_KEY", "test-ocr-secret-key")
+
+    with TestClient(app) as client:
+        assert client.get("/api/history").status_code == 401
+        assert client.get("/api/admin/overview").status_code == 401
+
+        res_user = client.post("/api/auth/login", json={"username": "user", "password": "User@123"})
+        assert res_user.status_code == 200
+        assert res_user.json()["redirect_to"] == "/dashboard"
+        assert client.get("/api/admin/overview").status_code == 403
+
+        if (MODELS_DIR / "best_cnn.pt").exists() and (SAMPLES_DIR / "sample_A.png").exists():
+            r_char = client.post(
+                "/api/predict",
+                data={"sample_name": "sample_A.png", "recognition_mode": "char", "source_type": "sample"},
+            )
+            assert r_char.status_code == 200
+            assert r_char.json()["predicted_text"]
+
+        if (MODELS_DIR / "best_cnn.pt").exists() and (SAMPLES_DIR / "sample_word_AI2026.png").exists():
+            r_word = client.post(
+                "/api/predict",
+                data={"sample_name": "sample_word_AI2026.png", "recognition_mode": "word", "source_type": "sample"},
+            )
+            assert r_word.status_code == 200
+            assert len(r_word.json()["characters"]) == 6
+
+        assert client.post("/api/auth/logout").status_code == 200
+        res_admin = client.post("/api/auth/login", json={"username": "admin", "password": "Admin@123"})
+        assert res_admin.status_code == 200
+        assert res_admin.json()["redirect_to"] == "/admin"
+        assert client.get("/api/admin/overview").status_code == 200

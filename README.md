@@ -1,60 +1,24 @@
-# CodeAlpha — Handwritten Character Recognition
+# CodeAlpha — InkVision AI: Handwritten Character Recognition (v2.0 Web Platform)
 
-Machine Learning Internship **Task 3: Handwritten Character Recognition** for **CodeAlpha**.  
-Identifies handwritten digits (`0–9`), uppercase alphabets (`A–Z`), and distinct lowercase letters using **PyTorch Convolutional Neural Networks (CNN)** trained on **EMNIST Balanced (`47` classes)**, with left-to-right **multi-character word segmentation** and a **CRNN sequence extension** (`Conv2d + BiLSTM`).
+Machine Learning Internship **Task 3: Handwritten Character Recognition** for **CodeAlpha**, upgraded into a **full-stack FastAPI + PyTorch web platform** with **User Login**, **Admin Command Center**, **SQLite persistence**, and a **SE-ResNet2D** vision backbone.
 
-## Project Highlights
+## What's New in v2.0
 
-- **Image Processing & Normalization (`src/preprocess.py`)**: Automatic light/dark background inversion, noise thresholding, tight ink-box cropping, aspect-preserving resize to `20×20`, and center-of-mass alignment inside a `28×28` frame.
-- **Deep Learning Models (`src/model.py`)**:
-  - `HandwrittenCharCNN`: 3-stage `Conv2d + BatchNorm2d + GELU + MaxPool2d + Dropout2d` network trained with vectorized random affine augmentation (`±10°` rotation, scale, shift).
-  - `HandwrittenCRNN`: `Conv2d + 2-layer Bidirectional LSTM` CTC-ready sequence model demonstrating extensibility to full word and line recognition.
-- **Multi-Character Word Segmentation (`src/preprocess.py`, `src/predict.py`)**: Connected-component bounding box extraction and horizontal overlap merging to recognize full strings (e.g., `AI2026`).
-- **Interactive Streamlit Drawing App (`app.py`)**: Built-in **HTML5 Drawing Canvas** (Streamlit Custom Component v2), image upload, held-out test samples, Top-5 probability chart, `28×28` normalized preview, and Model Performance dashboard.
+- **Advanced Vision Model (`resnet_se` in `src/model.py`)**: 2D Residual Convolutional Network with Squeeze-and-Excitation channel attention (`ResidualSEBlock2D`) + Dual Avg/Max spatial pooling (`HandwrittenResNetSE`), alongside `HandwrittenCharCNN` and CTC-ready `HandwrittenCRNN`.
+- **Role-Based Authentication (`web/auth.py`, `web/db.py`)**:
+  - **User Login & Registration** (`/login`): PBKDF2-HMAC-SHA256 salted password hashing + signed HTTP-only session cookies (`itsdangerous`).
+  - **User Handwriting Studio (`/dashboard`)**: Interactive HTML5 Drawing Canvas (brush size, undo stack, clear), Test Samples, Drag-and-Drop Image Upload, Single Character (`28×28` preview + Top-5 probabilities) & Multi-Character Word Segmentation (bounding-box overlay), and personal history.
+  - **Admin Command Center (`/admin`)**: Global KPI cards, all-user OCR logs with search & CSV export (`/api/admin/export-csv`), user/role management (create, enable/disable, promote/demote, delete), model training curves & `47×47` confusion matrix, and security audit trail.
+
+### Default Demo Accounts (Pre-Seeded on First Launch)
+| Role | Username | Password | Portal |
+|---|---|---|---|
+| **User** | `user` | `User@123` | `/dashboard` |
+| **Admin** | `admin` | `Admin@123` | `/admin` |
 
 ## Benchmark Results (EMNIST Balanced — 61,346 Characters, 47 Classes)
 
-| Metric | Score |
-|---|---|
-| **Best Validation Accuracy** | `89.59%` |
-| **Test Accuracy (`9,202` test chars)** | `89.47%` |
-| **Test Macro F1-Score** | `89.33%` |
-
-Training curves (`reports/training_curves.png`), `47×47` normalized confusion matrix (`reports/confusion_matrix.png`), and per-class classification report (`reports/classification_report.txt`) are saved in `reports/`.
-
-## Folder Structure
-
-```text
-CodeAlpha_HandwrittenCharacterRecognition/
-├── .streamlit/config.toml
-├── .vscode/
-│   ├── launch.json
-│   └── settings.json
-├── models/
-│   ├── best_cnn.pt
-│   ├── history.json
-│   └── metadata.joblib
-├── notebooks/
-│   └── Handwritten_Character_Recognition.ipynb
-├── reports/
-│   ├── classification_report.txt
-│   ├── confusion_matrix.png
-│   ├── metrics.json
-│   └── training_curves.png
-├── samples/                  # Held-out character & word test PNGs
-├── src/
-│   ├── config.py
-│   ├── download_dataset.py
-│   ├── model.py
-│   ├── predict.py
-│   ├── preprocess.py
-│   └── train.py
-├── tests/
-│   └── test_pipeline.py
-├── app.py
-├── requirements.txt
-└── README.md
-```
+- **Active Model (`resnet_se`)**: Best Validation Accuracy **`89.13%`**, Test Accuracy **`89.05%`**, Macro F1 **`88.91%`** across `9,202` held-out test characters (`0–9`, `A–Z`, `11` lowercase).
 
 ## Quick Start in VS Code
 
@@ -63,30 +27,16 @@ CodeAlpha_HandwrittenCharacterRecognition/
    ```bash
    pip install -r requirements.txt
    ```
-3. *(Optional)* Rebuild dataset cache and re-train the CNN:
+3. **Launch the Full-Stack Website (FastAPI on port 8001):**
    ```bash
-   python -m src.train --epochs 8 --batch-size 256
+   python webapp.py
    ```
-4. Predict from CLI:
-   ```bash
-   python -m src.predict --image samples/sample_A.png
-   python -m src.predict --image samples/sample_word_AI2026.png --word
-   ```
-5. Launch the interactive Streamlit drawing app:
+   Open **http://127.0.0.1:8001** in your browser.
+4. *(Alternative)* Launch the Streamlit app:
    ```bash
    streamlit run app.py
    ```
-6. Run unit tests:
+5. Run unit & integration tests:
    ```bash
    python -m pytest -v
    ```
-
-## Push to GitHub (CodeAlpha Submission)
-
-Create a new empty repository on GitHub named **`CodeAlpha_HandwrittenCharacterRecognition`**, then run:
-
-```bash
-git remote add origin https://github.com/<YOUR_GITHUB_USERNAME>/CodeAlpha_HandwrittenCharacterRecognition.git
-git branch -M main
-git push -u origin main
-```

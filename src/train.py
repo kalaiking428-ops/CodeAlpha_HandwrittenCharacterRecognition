@@ -20,7 +20,7 @@ from torch.utils.data import DataLoader, Dataset
 
 from src.config import EMNIST_BALANCED_LABELS, MODELS_DIR, REPORTS_DIR, SAMPLES_DIR
 from src.download_dataset import prepare_emnist_npz
-from src.model import HandwrittenCharCNN
+from src.model import build_char_model
 
 
 class CharacterDataset(Dataset):
@@ -176,6 +176,7 @@ def export_sample_images(
 
 
 def train_pipeline(
+    arch: str = "resnet_se",
     epochs: int = 8,
     batch_size: int = 256,
     lr: float = 2e-3,
@@ -205,9 +206,9 @@ def train_pipeline(
     test_loader = DataLoader(test_ds, batch_size=512, shuffle=False, num_workers=0)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"Training HandwrittenCharCNN on {device} across {len(class_names)} classes...")
+    print(f"Training {arch.upper()} on {device} across {len(class_names)} classes...")
 
-    model = HandwrittenCharCNN(num_classes=len(class_names)).to(device)
+    model = build_char_model(arch=arch, num_classes=len(class_names)).to(device)
     criterion = nn.CrossEntropyLoss(label_smoothing=0.05)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
@@ -259,7 +260,7 @@ def train_pipeline(
             best_val_acc = val_acc
             no_improve = 0
             torch.save(
-                {"model_state_dict": model.state_dict(), "class_names": class_names},
+                {"model_state_dict": model.state_dict(), "class_names": class_names, "arch": arch},
                 ckpt_path,
             )
         else:
@@ -279,14 +280,14 @@ def train_pipeline(
 
     print(f"\n=== Test Evaluation ===\nTest Accuracy: {test_acc:.4f} | Macro F1: {macro_f1:.4f}")
 
-    joblib.dump({"class_names": class_names}, MODELS_DIR / "metadata.joblib")
+    joblib.dump({"class_names": class_names, "arch": arch}, MODELS_DIR / "metadata.joblib")
     (MODELS_DIR / "history.json").write_text(json.dumps(history, indent=2), encoding="utf-8")
 
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     (REPORTS_DIR / "classification_report.txt").write_text(report_str, encoding="utf-8")
     metrics = {
         "dataset": "EMNIST Balanced",
-        "architecture": "HandwrittenCharCNN",
+        "architecture": arch,
         "num_classes": len(class_names),
         "best_val_accuracy": round(best_val_acc, 4),
         "test_accuracy": round(test_acc, 4),
@@ -305,13 +306,14 @@ def train_pipeline(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Train CNN for Handwritten Character Recognition.")
+    parser = argparse.ArgumentParser(description="Train CNN/ResNet-SE for Handwritten Character Recognition.")
+    parser.add_argument("--arch", choices=["resnet_se", "cnn"], default="resnet_se")
     parser.add_argument("--epochs", type=int, default=8)
     parser.add_argument("--batch-size", type=int, default=256)
     parser.add_argument("--lr", type=float, default=2e-3)
     parser.add_argument("--patience", type=int, default=4)
     args = parser.parse_args()
-    train_pipeline(epochs=args.epochs, batch_size=args.batch_size, lr=args.lr, patience=args.patience)
+    train_pipeline(arch=args.arch, epochs=args.epochs, batch_size=args.batch_size, lr=args.lr, patience=args.patience)
 
 
 if __name__ == "__main__":

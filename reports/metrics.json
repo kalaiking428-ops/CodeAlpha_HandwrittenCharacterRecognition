@@ -1,12 +1,12 @@
 {
   "dataset": "EMNIST Balanced",
-  "architecture": "HandwrittenCharCNN",
+  "architecture": "resnet_se",
   "num_classes": 47,
-  "best_val_accuracy": 0.8959,
-  "test_accuracy": 0.8947,
-  "test_macro_f1": 0.8933,
-  "test_weighted_f1": 0.8935,
-  "test_loss": 0.6914,
+  "best_val_accuracy": 0.8913,
+  "test_accuracy": 0.8905,
+  "test_macro_f1": 0.8891,
+  "test_weighted_f1": 0.8893,
+  "test_loss": 0.6892,
   "train_samples": 42942,
   "val_samples": 9202,
   "test_samples": 9202

@@ -12,12 +12,12 @@ import torch
 from PIL import Image
 
 from src.config import MODELS_DIR
-from src.model import HandwrittenCharCNN
+from src.model import build_char_model
 from src.preprocess import preprocess_character_image, segment_word_characters
 
 
 class CharacterPredictor:
-    """Predict handwritten characters or multi-character words using trained CNN."""
+    """Predict handwritten characters or multi-character words using trained CNN/ResNet-SE."""
 
     def __init__(self, model_dir: Path = MODELS_DIR) -> None:
         ckpt_path = model_dir / "best_cnn.pt"
@@ -32,7 +32,8 @@ class CharacterPredictor:
         self.class_names: list[str] = meta["class_names"]
 
         ckpt = torch.load(ckpt_path, map_location=self.device, weights_only=True)
-        self.model = HandwrittenCharCNN(num_classes=len(self.class_names)).to(self.device)
+        self.arch: str = ckpt.get("arch", meta.get("arch", "cnn"))
+        self.model = build_char_model(arch=self.arch, num_classes=len(self.class_names)).to(self.device)
         self.model.load_state_dict(ckpt["model_state_dict"])
         self.model.eval()
 

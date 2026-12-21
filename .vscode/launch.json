@@ -2,11 +2,20 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Train Handwritten CNN",
+      "name": "Run InkVision Web Platform (FastAPI)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/webapp.py",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "Train Handwritten SE-ResNet2D",
       "type": "debugpy",
       "request": "launch",
       "module": "src.train",
       "args": [
+        "--arch",
+        "resnet_se",
         "--epochs",
         "8"
       ],
