@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: codealpha-handwritten-ocr
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: OCR_SECRET_KEY
+        generateValue: true
